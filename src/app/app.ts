@@ -213,8 +213,21 @@ export class App {
   }
   resume() { this.interview.resume(); this.syncAnswer(); if (this.interview.stage() === 'interview' && !this.interview.demoMode()) this.nova.prepareInterview(); }
   private clearNovaDisplay() { if (this.useNova3) { this.nova.confirmed.set(''); this.nova.provisional.set(''); } }
-  async move(delta: number) { if (this.navigationBusy()) return; this.navigationBusy.set(true); try { if (await this.speech.stopRecognition() === false) return; this.speechGeneration++; this.interview.move(delta); this.syncAnswer(); this.clearNovaDisplay(); } finally { this.navigationBusy.set(false); } }
-  async next() { if (this.navigationBusy()) return; this.navigationBusy.set(true); try { if (await this.speech.stopRecognition() === false) return; this.speechGeneration++; if (this.interview.index() === this.questions.length - 1) await this.interview.submit(); else this.interview.move(1); this.syncAnswer(); this.clearNovaDisplay(); } finally { this.navigationBusy.set(false); } }
+  // Keep the optional-answer navigation available after an unconfirmed speech segment.
+  // Never silently discard speech; only continue after an explicit choice.
+  private async finaliseQuestionNavigation(): Promise<boolean> {
+    const questionId = this.interview.currentQuestion().id;
+    const startedAt = this.interview.startedAt();
+    let finalised = false;
+    try { finalised = await this.speech.stopRecognition() !== false; } catch { /* Interrupted speech is unconfirmed. */ }
+    if (this.admin() || this.interview.stage() !== 'interview' || this.interview.currentQuestion().id !== questionId || this.interview.startedAt() !== startedAt) return false;
+    if (!finalised && !window.confirm('Some spoken words could not be confirmed. Your current answer will be kept. Continue with it, even if it is blank? Select Cancel to repeat or edit your answer.')) return false;
+    this.speechGeneration++;
+    if (!finalised) this.speech.cancelRecognition();
+    return true;
+  }
+  async move(delta: number) { if (this.navigationBusy()) return; this.navigationBusy.set(true); try { if (!await this.finaliseQuestionNavigation()) return; this.interview.move(delta); this.syncAnswer(); this.clearNovaDisplay(); } finally { this.navigationBusy.set(false); } }
+  async next() { if (this.navigationBusy()) return; this.navigationBusy.set(true); try { if (!await this.finaliseQuestionNavigation()) return; if (this.interview.index() === this.questions.length - 1) await this.interview.submit(); else this.interview.move(1); this.syncAnswer(); this.clearNovaDisplay(); } finally { this.navigationBusy.set(false); } }
   private resetStudentSession() {
     this.closePrivacyNotice();
     this.stopSoundCheck();

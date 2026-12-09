@@ -12,9 +12,10 @@ export class SurveyDraft {
     this.answers = definition.questions.map((question) => ({ questionId: question.id, value: null }));
   }
 
-  back() { this.index = Math.max(0, this.index - 1); }
-  next() { this.index = Math.min(this.definition.questions.length - 1, this.index + 1); }
+  back() { if (!this.submitting && !this.submitted) this.index = Math.max(0, this.index - 1); }
+  next() { if (!this.submitting && !this.submitted && this.definition.questions.length) this.index = Math.min(this.definition.questions.length - 1, this.index + 1); }
   select(choice: string, checked: boolean) {
+    if (this.submitting || this.submitted) return;
     const question = this.definition.questions[this.index];
     if (!question || !question.choices.includes(choice)) return;
     const previous = this.answers[this.index];
@@ -32,6 +33,6 @@ export class SurveyDraft {
     this.submitting = true; this.error = false;
     return true;
   }
-  submissionFailed() { this.submitting = false; this.error = true; }
-  submissionSucceeded() { this.submitting = false; this.submitted = true; this.error = false; }
+  submissionFailed() { if (!this.submitting) return; this.submitting = false; this.error = true; }
+  submissionSucceeded() { if (!this.submitting) return; this.submitting = false; this.submitted = true; this.error = false; }
 }

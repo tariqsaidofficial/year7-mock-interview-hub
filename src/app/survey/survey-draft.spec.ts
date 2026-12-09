@@ -26,4 +26,22 @@ describe('survey modal draft', () => {
     draft.submissionSucceeded();
     expect(draft.beginSubmission()).toBe(false);
   });
+  it('locks navigation and answers only while submitting and after a successful response', () => {
+    const draft = new SurveyDraft(definition);
+    draft.select('a', true); draft.next(); draft.select('b', true);
+    expect(draft.beginSubmission()).toBe(true);
+    draft.back(); draft.select('a', true);
+    expect(draft.index).toBe(1);
+    expect(draft.answers).toEqual([{ questionId: 'q1', value: 'a' }, { questionId: 'q2', value: ['b'] }]);
+    draft.submissionFailed();
+    draft.back(); draft.select('b', true); draft.next();
+    expect(draft.answers[0].value).toBe('b');
+    expect(draft.beginSubmission()).toBe(true);
+    draft.submissionSucceeded();
+    draft.back(); draft.select('a', true); draft.submissionFailed();
+    expect(draft.index).toBe(1);
+    expect(draft.answers[1].value).toEqual(['b']);
+    expect(draft.submitted).toBe(true);
+    expect(draft.error).toBe(false);
+  });
 });

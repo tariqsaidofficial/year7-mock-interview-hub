@@ -35,7 +35,7 @@ export class SurveyModalComponent {
     const draft = this.draft();
     if (!draft?.beginSubmission()) return;
     this.revision.update((n) => n + 1);
-    this.submitRequested.emit({ interviewRecordId: this.interviewRecordId(), surveyVersion: draft.definition.version, answers: draft.answers.map((answer) => ({ ...answer })) });
+    this.submitRequested.emit({ interviewRecordId: this.interviewRecordId(), surveyVersion: draft.definition.version, answers: draft.answers.map((answer) => ({ ...answer, value: Array.isArray(answer.value) ? [...answer.value] : answer.value })) });
   }
   submissionFailed() { this.draft()?.submissionFailed(); this.revision.update((n) => n + 1); }
   submissionSucceeded() { this.draft()?.submissionSucceeded(); this.revision.update((n) => n + 1); }
