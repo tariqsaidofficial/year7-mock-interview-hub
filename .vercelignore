@@ -19,3 +19,26 @@
 !scripts
 /scripts/*
 !/scripts/vercel-npm.mjs
+
+# QA-only: never merge into production.
+!/scripts/qa-pr9.mjs
+!/eslint.config.js
+!/tsconfig.spec.json
+!/qa/
+/qa/*
+!/qa/api-auth.test.ts
+!/qa/contract.test.ts
+!/qa/draft.test.ts
+!/qa/evaluate-idempotency.test.ts
+!/qa/firebase-admin-adc.test.ts
+!/qa/firebase-admin-wif-firestore.test.ts
+!/qa/firebase-admin-wif.test.ts
+!/qa/nova3-token.test.ts
+!/qa/npm-install-policy.test.mjs
+!/qa/openrouter-privacy.test.ts
+!/qa/preview-demo.test.ts
+!/qa/question-content-audio.test.ts
+!/qa/session-security.test.ts
+!/qa/survey-contract.test.ts
+!/qa/teacher-auth.test.ts
+!/qa/usage.test.ts
