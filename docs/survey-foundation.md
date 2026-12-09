@@ -1,0 +1,15 @@
+# Student Experience Survey foundation (inactive)
+
+The approved future position is after completed Reflection and Feedback and before the normal “Finish and clear this device” action. The interview timer has already stopped. The future entry card is titled **Your Interview Experience** and offers **Start survey**. It will open the responsive modal foundation in `src/app/survey/`, showing one question at a time with Back, Next, a question counter, radio buttons or checkboxes. Every question is optional; the submit action must accept all empty answers. The current app does not render the card or modal.
+
+`SURVEY_ENABLED` is hard-coded false and `SURVEY_DEFINITION` has no questions. No survey route, API endpoint, persistence, teacher view, or data migration is registered. The component emits a typed request only; it makes no network call. Its draft survives modal close/reopen while the component exists, prevents repeat submission, and retains answers after failure for retry. The contract validator is isolated and rejects unconfigured definitions. Question wording and answer options must come from the school.
+
+## Activation design, subject to approval and security review
+
+1. Populate the versioned definition with the exact approved questions and options. Review the privacy explanation, authorised staff roles, and retention period before activation. No retention period is assumed.
+2. Render the card only when a completed interview record and its Reflection and Feedback are available. Keep the existing final clear action blocked until a successful survey submission; all answers may be empty. On reload, securely resume the survey before clearing the session. Keep the interview timer, AI, speech, and scoring paths separate.
+3. Add a dedicated `POST /api/survey/submit` endpoint. Require the existing guest session, same-origin and CSRF checks, then verify that the submitted `interviewRecordId` belongs to that session and is completed. The current guest session does not yet carry a record binding, so this is required work before activation. Never trust a client supplied name or form group to establish ownership.
+4. Validate the version, IDs, order, types, allowed choices and payload limits with `validateSurveySubmission`. Write one document per verified interview record in a separate `student_experience_surveys` collection using a server timestamp and a transaction or create-only write. An existing successful document makes retries idempotent. Do not log response bodies. Do not send responses to AI, speech, scoring or analytics services.
+5. Resolve student name and form group by reading the authorised interview record. Add a teacher-only read path guarded by the existing admin session and CSRF controls. Check named Firestore database rules and server-side authorisation; Firebase Admin bypasses client rules. Include linked surveys in interview deletion under the school's approved retention policy.
+
+The endpoint, record binding, idempotent write, teacher view, privacy update, and final-flow gate are specifications for activation, not current behaviour. No production Firestore data is touched by this foundation.

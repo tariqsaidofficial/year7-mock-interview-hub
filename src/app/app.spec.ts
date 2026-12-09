@@ -93,7 +93,12 @@ describe('student screen', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Your voice.');
     expect(fixture.nativeElement.textContent).toContain("I'm ready to begin");
+    expect(fixture.nativeElement.querySelector('.site-header')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.welcome-brand img')?.getAttribute('src')).toBe('/sunmarke-logo-original.png');
+    expect(fixture.nativeElement.querySelector('.welcome-brand h1')?.textContent).toBe('Year 7 Mock Interview');
     expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.experience-card h3')).map((item) => item.textContent?.trim())).toEqual(['Transition & Adjustment', 'Learning & Curiosity', 'Relationships & Leadership', 'Growth & Aspirations']);
+    fixture.componentInstance.interview.stage.set('setup'); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.site-header .wordmark strong')?.textContent).toBe('Year 7 Mock Interview');
   });
 
   it('runs the protected synthetic journey without microphone, guest session, persistence or real answers in the request', async () => {
@@ -272,17 +277,20 @@ describe('student screen', () => {
     app.finishAndClear();
   });
 
-  it('waits for speech to stop before an intentional Skip and does not stop it twice', async () => {
+  it('keeps Next enabled for blank answers on questions 1 through 10 and has no Skip control', async () => {
     const fixture = setup(); const app = fixture.componentInstance;
     app.interview.stage.set('interview');
-    let finish!: (success: boolean) => void;
-    vi.mocked(app.nova.stopRecognition).mockReturnValueOnce(new Promise<boolean>((resolve) => { finish = resolve; }));
-    const navigation = app.skip();
-    expect(app.interview.index()).toBe(0);
-    finish(false);
-    await navigation;
-    expect(app.interview.index()).toBe(1);
-    expect(app.nova.stopRecognition).toHaveBeenCalledTimes(1);
+    for (let index = 0; index < 10; index++) {
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.question-actions-right button')?.hasAttribute('disabled')).toBe(false);
+      expect(root.querySelector('.question-actions')?.textContent).not.toContain('Skip');
+      expect(app.interview.currentAnswer()).toBe('');
+      if (index < 9) await app.next();
+    }
+    expect(app.interview.answers().every((answer) => answer.text === '')).toBe(true);
+    await app.move(-1);
+    expect(app.interview.index()).toBe(8);
     app.finishAndClear();
   });
 
