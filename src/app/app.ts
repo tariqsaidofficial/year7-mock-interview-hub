@@ -223,7 +223,7 @@ export class App {
     if (this.admin() || this.interview.stage() !== 'interview' || this.interview.currentQuestion().id !== questionId || this.interview.startedAt() !== startedAt) return false;
     if (!finalised && !window.confirm('Some spoken words could not be confirmed. Your current answer will be kept. Continue with it, even if it is blank? Select Cancel to repeat or edit your answer.')) return false;
     this.speechGeneration++;
-    if (!finalised) this.speech.cancelRecognition();
+    if (!finalised) this.nova.cancelRecognition();
     return true;
   }
   async move(delta: number) { if (this.navigationBusy()) return; this.navigationBusy.set(true); try { if (!await this.finaliseQuestionNavigation()) return; this.interview.move(delta); this.syncAnswer(); this.clearNovaDisplay(); } finally { this.navigationBusy.set(false); } }
