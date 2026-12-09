@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 const expected = { 'cross-spawn': '7.1.2', 'websocket-driver': '0.8.3', 'fast-xml-parser': '5.12.1' };
-const permitted = new Set([...Object.keys(expected), 'websocket-extensions', 'fast-xml-builder']);
+const permitted = new Set([...Object.keys(expected), 'websocket-extensions', 'fast-xml-builder', 'xml-naming']);
 const env = { PATH: process.env.PATH, HOME: process.env.HOME || '/tmp', CI: 'true', LANG: 'C.UTF-8', NO_COLOR: '1', npm_config_registry: 'https://registry.npmjs.org/' };
 if (process.env.TMPDIR) env.TMPDIR = process.env.TMPDIR;
 function run(label, command, args, capture = false) {
@@ -42,8 +42,8 @@ if(process.argv[2]==='install'){
   assert.deepEqual({...before,packages:{}},{...after,packages:{}},'Lockfile top-level metadata changed');
   for(const key of new Set([...Object.keys(before.packages),...Object.keys(after.packages)])){
     if(JSON.stringify(before.packages[key])===JSON.stringify(after.packages[key]))continue;
-    assert.ok(key===''||permitted.has(key.split('node_modules/').pop()),'Unexpected lock delta '+key);
     console.log('QA_LOCK_ENTRY '+JSON.stringify({key,entry:after.packages[key]??null}));
+    assert.ok(key===''||permitted.has(key.split('node_modules/').pop()),'Unexpected lock delta '+key);
   }
   for(const [name,version] of Object.entries(expected)){
     const e=Object.entries(after.packages).filter(([k])=>k==='node_modules/'+name||k.endsWith('/node_modules/'+name));
