@@ -342,7 +342,10 @@ describe('student screen', () => {
     startSyntheticInterview(app);
     app.answer.setValue('');
     const evaluation = { rubricVersion: 2, categories: [], whatWentWell: [], evenBetterIf: '', overallSummary: 'Synthetic test', formattedCopyableText: 'Synthetic test' };
-    const fetchMock = vi.fn(async (input: string, _init?: RequestInit) => new Response(JSON.stringify(input === '/api/guest/session' ? { csrf: 'test-csrf' } : { evaluation }), { headers: { 'Content-Type': 'application/json' } }));
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      expect(init?.method).toBe('POST');
+      return new Response(JSON.stringify(input === '/api/guest/session' ? { csrf: 'test-csrf' } : { evaluation }), { headers: { 'Content-Type': 'application/json' } });
+    });
     vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('confirm', vi.fn(() => true));
     for (let i = 0; i < 9; i++) await app.next();
