@@ -16,7 +16,7 @@ function run(label, command, args, capture = false) {
 }
 function must(label,command,args) { const r=run(label,command,args); assert.equal(r.status,0,label); }
 function npm(label,args){must(label,'npm',args)}
-const blob = content => createHash('sha1').update('blob '+Buffer.byteLength(content)+'\\0'.replace('\\0','\0')).update(content).digest('hex');
+const blob = content => createHash('sha1').update('blob '+Buffer.byteLength(content)+String.fromCharCode(0)).update(content).digest('hex');
 function audit(label, args) {
   const r=run(label,'npm',['audit',...args,'--json'],true);
   let a; try { a=JSON.parse(r.stdout); } catch { throw new Error(label+' did not return JSON'); }
@@ -29,9 +29,11 @@ if(process.argv[2]==='install'){
   const nv=run('npm-version','npm',['--version'],true);
   assert.equal(nv.status,0);
   console.log('QA_RUNTIME '+process.version+' npm '+nv.stdout.trim());
-  assert.match(nv.stdout.trim(),/^(11\.19\.|11\.[2-9]\d\.|12\.)/);
+  const [major,minor,patch] = nv.stdout.trim().split('.').map(Number);
+  assert.ok((major===11 && (minor>19 || minor===19 && patch>=1)) || (major===12 && (minor>2 || minor===2 && patch>=3)), 'npm engine requirement');
   const oldP=fs.readFileSync('package.json','utf8'),oldL=fs.readFileSync('package-lock.json','utf8');
   audit('baseline-production',['--omit=dev']);
+  console.log('QA_BASELINE_READY');
   const p=JSON.parse(oldP);
   Object.assign(p.overrides,expected);
   fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
