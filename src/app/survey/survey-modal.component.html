@@ -1,0 +1,18 @@
+<dialog #dialog class="survey-dialog" aria-labelledby="survey-title">
+  @if (draft(); as state) {
+    <div class="survey-dialog-header"><h2 id="survey-title">Your Interview Experience</h2><button type="button" class="secondary-button" aria-label="Close survey" (click)="close()">Close</button></div>
+    @if (state.definition.questions[state.index]; as question) {
+      <p class="eyebrow" role="status">Question {{ state.index + 1 }} of {{ state.definition.questions.length }}</p>
+      <fieldset class="survey-question" [disabled]="state.submitting || state.submitted"><legend>{{ question.prompt }}</legend>
+        @for (choice of question.choices; track choice) {
+          <label class="survey-option"><input [type]="question.type === 'single-choice' ? 'radio' : 'checkbox'" [name]="question.id" [checked]="selected(choice)" (change)="select(choice, $any($event.target).checked)" />{{ choice }}</label>
+        }
+      </fieldset>
+      @if (state.error) { <p role="alert">Submission failed. Your selections are saved here. Please retry.</p> }
+      <div class="survey-actions"><button type="button" class="secondary-button" [disabled]="state.index === 0 || state.submitting || state.submitted" (click)="back()">Back</button>
+        @if (state.index < state.definition.questions.length - 1) { <button type="button" class="primary-button" [disabled]="state.submitting || state.submitted" (click)="next()">Next</button> }
+        @else { <button type="button" class="primary-button" [disabled]="state.submitting || state.submitted" (click)="submit()">{{ state.submitting ? 'Submitting…' : state.error ? 'Retry submission' : 'Submit survey' }}</button> }
+      </div>
+    }
+  }
+</dialog>

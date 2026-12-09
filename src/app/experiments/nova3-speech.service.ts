@@ -459,7 +459,7 @@ export class Nova3SpeechService {
     const successful = closed && confirmedWords && !this.overflowed && !this.trackEnded;
     this.deliveryFailed = !successful;
     this.connectionState.set(successful ? 'CLOSED' : 'ERROR');
-    this.status.set(successful ? 'Stopped' : this.trackEnded ? 'Microphone disconnected. Check your confirmed words and type any missing words.' : this.overflowed || this.state.hasProvisional ? 'Speech service could not confirm all final words. Check your answer before continuing.' : confirmedWords ? 'Speech stopped unexpectedly. Check your answer before continuing.' : 'No spoken words were confirmed. Try again, type your answer, or choose Skip.');
+    this.status.set(successful ? 'Stopped' : this.trackEnded ? 'Microphone disconnected. Check your confirmed words and type any missing words.' : this.overflowed || this.state.hasProvisional ? 'Speech service could not confirm all final words. Check your answer before continuing.' : confirmedWords ? 'Speech stopped unexpectedly. Check your answer before continuing.' : 'No spoken words were confirmed. Try again, type your answer, or choose Next question.');
     return successful;
   }
 
