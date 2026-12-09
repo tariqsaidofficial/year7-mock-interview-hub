@@ -1,0 +1,118 @@
+name: Isolated production dependency remediation
+on:
+  push:
+    branches:
+      - qa/production-dependency-security-2026-12-09
+    paths:
+      - .github/workflows/production-dependency-remediation.yml
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+      - name: Match project runtime
+        run: |
+          set -eu
+          npm install --global npm@11.19.1 --ignore-scripts --no-audit --no-fund
+          node --version
+          npm --version
+          mkdir -p /tmp/production-dependency-evidence
+          git show HEAD:package-lock.json > /tmp/baseline-lock.json
+          git show HEAD:package.json > /tmp/baseline-package.json
+      - name: Audit original production graph
+        run: |
+          set +e
+          npm audit --omit=dev --json > /tmp/production-dependency-evidence/baseline-prod-audit.json
+          code=$?
+          echo "baseline audit exit=$code"
+          node -e 'const a=require("/tmp/production-dependency-evidence/baseline-prod-audit.json"); if (!a.metadata || a.error) process.exit(1); console.log(JSON.stringify(a.metadata.vulnerabilities));'
+      - name: Resolve only approved runtime dependencies
+        run: |
+          set -eu
+          node <<'NODE'
+          const fs = require('node:fs');
+          const p = JSON.parse(fs.readFileSync('package.json','utf8'));
+          Object.assign(p.overrides, { 'cross-spawn': '7.1.2', 'websocket-driver': '0.8.3', 'fast-xml-parser': '5.12.1' });
+          fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\n');
+          NODE
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const base=JSON.parse(fs.readFileSync('/tmp/baseline-lock.json','utf8')).packages;
+          const next=JSON.parse(fs.readFileSync('package-lock.json','utf8')).packages;
+          const expected={'cross-spawn':'7.1.2','websocket-driver':'0.8.3','fast-xml-parser':'5.12.1'};
+          const permitted=new Set([...Object.keys(expected),'websocket-extensions','fast-xml-builder']);
+          const changes=[];
+          for(const path of new Set([...Object.keys(base),...Object.keys(next)])){
+            if(JSON.stringify(base[path])===JSON.stringify(next[path])) continue;
+            const name=path.split('node_modules/').pop();
+            assert.ok(path===''||permitted.has(name),'Unexpected dependency change: '+path);
+            changes.push({path,before:base[path]?.version,after:next[path]?.version});
+          }
+          for(const [name,version] of Object.entries(expected)){
+            const entries=Object.entries(next).filter(([p])=>p==='node_modules/'+name||p.endsWith('/node_modules/'+name));
+            assert.ok(entries.length>0,name+' missing');
+            for(const [path,entry] of entries) assert.equal(entry.version,version,path);
+          }
+          fs.writeFileSync('/tmp/production-dependency-evidence/lock-delta.json',JSON.stringify(changes,null,2));
+          console.log(JSON.stringify(changes,null,2));
+          const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const old=JSON.parse(fs.readFileSync('/tmp/baseline-package.json','utf8'));
+          assert.deepEqual(p,{...old,overrides:{...old.overrides,...expected}});
+          NODE
+          git diff --exit-code -- . ':(exclude)package.json' ':(exclude)package-lock.json'
+          cp package.json package-lock.json /tmp/production-dependency-evidence/
+          git diff -- package.json package-lock.json > /tmp/production-dependency-evidence/candidate.patch
+          sha256sum package.json package-lock.json | tee /tmp/production-dependency-evidence/sha256.txt
+      - name: Clean install and installed version checks
+        run: |
+          set -eu
+          node scripts/vercel-npm.mjs ci --no-audit --no-fund
+          npm ls cross-spawn websocket-driver fast-xml-parser --all
+          sha256sum -c /tmp/production-dependency-evidence/sha256.txt
+      - name: Audit resolved production and full inventories
+        run: |
+          set +e
+          npm audit --omit=dev --json > /tmp/production-dependency-evidence/candidate-prod-audit.json
+          prod=$?
+          npm audit --json > /tmp/production-dependency-evidence/candidate-full-audit.json
+          full=$?
+          echo "production audit exit=$prod; full audit exit=$full"
+          node -e 'for (const n of ["candidate-prod-audit","candidate-full-audit"]) { const a=require("/tmp/production-dependency-evidence/"+n+".json"); if(!a.metadata || a.error) process.exit(1); console.log(n,JSON.stringify(a.metadata.vulnerabilities)); }'
+          test "$prod" -eq 0
+      - name: Lint and both type checks
+        run: |
+          set -eu
+          npm run lint
+          npm run typecheck
+          npm run typecheck:server
+      - name: Complete project unit and API regression tests
+        run: |
+          set -eu
+          npm test -- --watch=false
+          npm run test:server
+      - name: Production build
+        run: |
+          set -eu
+          npm run build
+          sha256sum -c /tmp/production-dependency-evidence/sha256.txt
+          git diff --exit-code -- . ':(exclude)package.json' ':(exclude)package-lock.json'
+      - name: Retain audit and generated lockfile evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-dependency-candidate-evidence
+          path: /tmp/production-dependency-evidence/
+          if-no-files-found: error
+          retention-days: 7
