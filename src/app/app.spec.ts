@@ -93,7 +93,12 @@ describe('student screen', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Your voice.');
     expect(fixture.nativeElement.textContent).toContain("I'm ready to begin");
+    expect(fixture.nativeElement.querySelector('.site-header')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.welcome-brand img')?.getAttribute('src')).toBe('/sunmarke-logo-original.png');
+    expect(fixture.nativeElement.querySelector('.welcome-brand h1')?.textContent).toBe('Year 7 Mock Interview');
     expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.experience-card h3')).map((item) => item.textContent?.trim())).toEqual(['Transition & Adjustment', 'Learning & Curiosity', 'Relationships & Leadership', 'Growth & Aspirations']);
+    fixture.componentInstance.interview.stage.set('setup'); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.site-header .wordmark strong')?.textContent).toBe('Year 7 Mock Interview');
   });
 
   it('runs the protected synthetic journey without microphone, guest session, persistence or real answers in the request', async () => {
@@ -265,6 +270,7 @@ describe('student screen', () => {
   it('keeps the current question when finalisation fails', async () => {
     const fixture = setup(); const app = fixture.componentInstance;
     app.interview.stage.set('interview');
+    vi.stubGlobal('confirm', vi.fn(() => false));
     vi.mocked(app.nova.stopRecognition).mockResolvedValueOnce(false);
     await app.next();
     expect(app.interview.index()).toBe(0);
@@ -272,18 +278,88 @@ describe('student screen', () => {
     app.finishAndClear();
   });
 
-  it('waits for speech to stop before an intentional Skip and does not stop it twice', async () => {
+  it('keeps Next enabled for blank answers on questions 1 through 10 and has no Skip control', async () => {
     const fixture = setup(); const app = fixture.componentInstance;
     app.interview.stage.set('interview');
-    let finish!: (success: boolean) => void;
-    vi.mocked(app.nova.stopRecognition).mockReturnValueOnce(new Promise<boolean>((resolve) => { finish = resolve; }));
-    const navigation = app.skip();
-    expect(app.interview.index()).toBe(0);
-    finish(false);
-    await navigation;
-    expect(app.interview.index()).toBe(1);
-    expect(app.nova.stopRecognition).toHaveBeenCalledTimes(1);
+    for (let index = 0; index < 10; index++) {
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.question-actions-right button')?.hasAttribute('disabled')).toBe(false);
+      expect(root.querySelector('.question-actions')?.textContent).not.toContain('Skip');
+      expect(app.interview.currentAnswer()).toBe('');
+      if (index < 9) await app.next();
+    }
+    expect(app.interview.answers().every((answer) => answer.text === '')).toBe(true);
+    await app.move(-1);
+    expect(app.interview.index()).toBe(8);
     app.finishAndClear();
+  });
+
+  it('lets a pupil explicitly continue after persistent failed speech, preserves the answer and rejects late speech', async () => {
+    const fixture = setup(), app = fixture.componentInstance;
+    startSyntheticInterview(app);
+    let callback!: (text: string) => void;
+    vi.mocked(app.nova.startRecognition).mockImplementation(cb => { callback = text => cb(text, true); return true; });
+    await app.toggleMic();
+    let failed = true;
+    vi.mocked(app.nova.stopRecognition).mockImplementation(async () => !failed);
+    vi.mocked(app.nova.cancelRecognition).mockImplementation(() => { failed = false; });
+    const choice = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    vi.stubGlobal('confirm', choice);
+    await app.next();
+    expect(app.interview.index()).toBe(0);
+    expect(app.interview.currentAnswer()).toBe('My confirmed answer');
+    expect(app.nova.cancelRecognition).not.toHaveBeenCalled();
+    await app.next();
+    expect(app.interview.index()).toBe(1);
+    expect(app.nova.cancelRecognition).toHaveBeenCalledOnce();
+    app.nova.confirmed.set('Late words'); callback('Late words');
+    expect(app.interview.currentAnswer()).toBe('');
+    await app.move(-1);
+    expect(app.interview.currentAnswer()).toBe('My confirmed answer');
+    expect(loadDraft()?.answers[0].text).toBe('My confirmed answer');
+    app.finishAndClear(); fixture.destroy();
+  });
+
+  it('allows Back after an acknowledged speech failure and retains edits on both questions', async () => {
+    const fixture = setup(), app = fixture.componentInstance;
+    startSyntheticInterview(app);
+    await app.next();
+    app.answer.setValue('My second answer');
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    vi.mocked(app.nova.stopRecognition).mockResolvedValueOnce(false);
+    await app.move(-1);
+    expect(app.interview.index()).toBe(0);
+    app.answer.setValue('Edited first answer');
+    await app.next();
+    expect(app.answer.value).toBe('My second answer');
+    expect(app.interview.answers()[0].text).toBe('Edited first answer');
+    app.finishAndClear(); fixture.destroy();
+  });
+
+  it('submits a completely blank interview after explicit confirmation of a final-question speech failure', async () => {
+    const fixture = setup(), app = fixture.componentInstance;
+    startSyntheticInterview(app);
+    app.answer.setValue('');
+    const evaluation = { rubricVersion: 2, categories: [], whatWentWell: [], evenBetterIf: '', overallSummary: 'Synthetic test', formattedCopyableText: 'Synthetic test' };
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      expect(init?.method).toBe('POST');
+      return new Response(JSON.stringify(input === '/api/guest/session' ? { csrf: 'test-csrf' } : { evaluation }), { headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    for (let i = 0; i < 9; i++) await app.next();
+    let failed = true;
+    vi.mocked(app.nova.stopRecognition).mockImplementation(async () => !failed);
+    vi.mocked(app.nova.cancelRecognition).mockImplementation(() => { failed = false; });
+    await app.next();
+    expect(app.interview.stage()).toBe('results');
+    const requests = fetchMock.mock.calls.filter(([url]) => url === '/api/evaluate');
+    expect(requests).toHaveLength(1);
+    const sent = JSON.parse(String(requests[0][1]?.body));
+    expect(sent.answers).toHaveLength(10);
+    expect(sent.answers.every((answer: { text: string }) => answer.text === '')).toBe(true);
+    app.finishAndClear(); fixture.destroy();
   });
 
   it('finalises active speech before opening teacher login and keeps the confirmed draft', async () => {

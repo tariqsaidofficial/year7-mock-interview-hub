@@ -1,0 +1,11 @@
+.survey-dialog{width:min(100% - 32px,620px);max-height:min(90dvh,800px);padding:28px;border:1px solid #dfe8f5;border-radius:19px;background:#fff;color:#142344;font-family:'Avenir Next','Trebuchet MS',system-ui,sans-serif;box-shadow:0 22px 58px #1a2a5914}
+.survey-dialog::backdrop{background:#14234499}
+.survey-dialog-header,.survey-actions{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.survey-dialog h2{margin:0;color:#14244d;font-size:clamp(23px,4vw,30px)}
+.survey-dialog .eyebrow{margin:24px 0 12px;color:#304dab;font-weight:900;letter-spacing:1.5px}
+.survey-question{min-width:0;margin:0;padding:0;border:0}
+.survey-question legend{margin-bottom:16px;color:#14244d;font-size:20px;font-weight:850}
+.survey-option{display:flex;align-items:center;gap:12px;min-height:48px;margin:8px 0;padding:9px 13px;border:1px solid #dfe8f5;border-radius:12px;cursor:pointer}
+.survey-option input{accent-color:#2b4b98;width:19px;height:19px}
+.survey-actions{margin-top:28px}
+@media(max-width:420px){.survey-dialog{padding:18px}.survey-dialog-header{align-items:start}.survey-dialog-header .secondary-button{min-width:44px}}

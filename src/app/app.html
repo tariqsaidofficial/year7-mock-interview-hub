@@ -1,4 +1,5 @@
 <div class="page-shell" [class.student-experience]="!admin() && !speechLab">
+  @if (admin() || speechLab || interview.stage() !== 'welcome') {
   <header class="site-header">
     <div class="header-inner">
       <div class="wordmark">
@@ -15,6 +16,7 @@
       </div>
     </div>
   </header>
+  }
 
   <main class="main-content">
     @if (interview.demoMode() && !admin()) { <div class="demo-notice" role="status"><strong>DEMO: synthetic data only</strong><span>Use the fictional identity and example answers. Microphone and live feedback services are off; your edits stay in this tab only.</span></div> }
@@ -56,6 +58,7 @@
     } @else {
       @if (interview.stage() === 'welcome') {
         <div class="page-stack welcome-v5">
+          <div class="welcome-brand"><img src="/sunmarke-logo-original.png" alt="Sunmarke School" /><h1>Year 7 Mock Interview</h1></div>
           <div class="topics-heading"><h2>Four parts of your Year 7 experience</h2><p>Four moments to share in your own words</p></div>
           <section class="experience-grid" aria-label="Four interview themes">
             @for (category of categories; track category.id; let idx = $index) {
@@ -63,7 +66,7 @@
             }
           </section>
           <section class="surface-card welcome-card welcome-hero">
-            <div class="welcome-copy"><p class="eyebrow">SUNMARKE SCHOOL · YEAR 7 REFLECTION</p><h1 class="hero-title"><span>Your voice.</span><span>Your story.</span></h1><span class="hero-color-stroke" aria-hidden="true"></span><p class="hero-lead">Tell us what makes Year 7 yours. Share the things you enjoy, the new experiences and the moments that matter.</p><div class="hero-foot"><span><strong>10</strong> questions</span><span><strong>~8</strong> minutes</span><span>Take your time</span></div><button type="button" class="primary-button welcome-action hero-cta" (click)="openSetup()" [disabled]="checkingAvailability()">{{ checkingAvailability() ? 'Checking classroom status…' : "I'm ready to begin" }} <span aria-hidden="true">↗</span></button>@if (availabilityMessage()) { <p class="welcome-availability" role="status" aria-live="polite"><app-ui-icon name="info" /> {{ availabilityMessage() }}</p> }</div>
+            <div class="welcome-copy"><p class="eyebrow">SUNMARKE SCHOOL · YEAR 7 REFLECTION</p><h2 class="hero-title"><span>Your voice.</span><span>Your story.</span></h2><span class="hero-color-stroke" aria-hidden="true"></span><p class="hero-lead">Tell us what makes Year 7 yours. Share the things you enjoy, the new experiences and the moments that matter.</p><div class="hero-foot"><span><strong>10</strong> questions</span><span><strong>~8</strong> minutes</span><span>Take your time</span></div><button type="button" class="primary-button welcome-action hero-cta" (click)="openSetup()" [disabled]="checkingAvailability()">{{ checkingAvailability() ? 'Checking classroom status…' : "I'm ready to begin" }} <span aria-hidden="true">↗</span></button>@if (availabilityMessage()) { <p class="welcome-availability" role="status" aria-live="polite"><app-ui-icon name="info" /> {{ availabilityMessage() }}</p> }</div>
             <div class="welcome-art" aria-hidden="true"><span class="circle-corner"></span><span class="circle-corner two"></span><span class="hero-speech"><span class="speech one"></span><span class="speech two"></span><span class="hero-orb"></span><span class="hero-orb cyan"></span></span></div>
           </section>
         </div>
@@ -112,7 +115,7 @@
               @if (useNova3 && !nova.isListening() && (answer.value || nova.provisional())) { <button type="button" class="secondary-button continue-speaking" [disabled]="interview.demoMode() || navigationBusy() || !nova.recognitionAvailable() || !interview.online()" (click)="toggleMic()">{{ nova.provisional() ? 'Repeat my answer' : 'Continue speaking' }}</button> }
             </div>
           </section><aside class="interview-tip"><app-ui-icon name="sparkles" /><h3>A small tip</h3><p>{{ interview.currentQuestion().hint }}</p><div class="side-points"><p>✓ A short example can help</p><p>✓ You can pause to think</p><p>✓ Answer in your own words</p></div></aside></div>
-          <div class="question-actions"><button type="button" class="secondary-button" [disabled]="navigationBusy() || interview.index() === 0" (click)="move(-1)">← Back</button><div class="question-actions-right">@if (interview.index() !== 9) { <button type="button" class="secondary-button" [disabled]="navigationBusy()" (click)="skip()">Skip</button><button type="button" class="primary-button" [disabled]="navigationBusy()" (click)="next()">Next question →</button> } @else { <button type="button" class="primary-button" [disabled]="navigationBusy()" (click)="next()">Finish Interview →</button> }</div></div><button type="button" class="text-link" (click)="clearDraft()">Clear my draft from this device</button>
+          <div class="question-actions"><button type="button" class="secondary-button" [disabled]="navigationBusy() || interview.index() === 0" (click)="move(-1)">← Back</button><div class="question-actions-right">@if (interview.index() !== 9) { <button type="button" class="primary-button" [disabled]="navigationBusy()" (click)="next()">Next question →</button> } @else { <button type="button" class="primary-button" [disabled]="navigationBusy()" (click)="next()">Finish Interview →</button> }</div></div><button type="button" class="text-link" (click)="clearDraft()">Clear my draft from this device</button>
         </div>
       }
 

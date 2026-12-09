@@ -17,6 +17,15 @@
         ],
         "createdAt": "2026-11-14T17:39:53.326Z",
         "reason": "Codex reviewed line 22: no thick accent border exists; owner requested exact V5 styling"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/app/student-v5.css"
+        ],
+        "createdAt": "2026-12-08T12:53:27.534Z",
+        "reason": "Existing Sunmarke V5 top accent in origin/main at line 27; user requested the exact existing V5 theme, and this is not a side-tab border."
       }
     ]
   }
